@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>All Students – SAMS</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar-mount"></div>
+  <main class="main">
+    <div class="page-header">
+      <h1>All Students 👥</h1>
+      <p>View and manage all enrolled students.</p>
+    </div>
+
+    <div class="filter-bar">
+      <input class="form-control" id="search" placeholder="🔍 Search by name or reg. no..." oninput="renderTable()" style="flex:1;min-width:200px;"/>
+      <select class="form-control" id="filter-dept" onchange="renderTable()">
+        <option value="">All Departments</option>
+        <option value="CSE">CSE</option>
+        <option value="AI&DS">AI&DS</option>
+        <option value="ECE">ECE</option>
+      </select>
+      <select class="form-control" id="filter-year" onchange="renderTable()">
+        <option value="">All Years</option>
+        <option value="1">Year 1</option>
+        <option value="2">Year 2</option>
+        <option value="3">Year 3</option>
+        <option value="4">Year 4</option>
+      </select>
+      <a href="register.html" class="btn btn-primary">➕ Add Student</a>
+    </div>
+
+    <!-- Summary Cards -->
+    <div id="summary-cards" style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;"></div>
+
+    <!-- Table -->
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Name</th>
+              <th>Reg. No.</th>
+              <th>Dept.</th>
+              <th>Year</th>
+              <th>Email</th>
+              <th>Overall Att.</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="main-tbody"></tbody>
+        </table>
+      </div>
+      <div id="no-results" style="display:none;text-align:center;padding:30px;color:var(--muted);">No students found.</div>
+    </div>
+  </main>
+</div>
+
+<script src="js/app.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+renderSidebar("students");
+
+function renderSummary() {
+  const students = getStudents();
+  const below75  = students.filter(s => getStudentAttendance(s.id).percent < 75);
+  const cards = [
+    { label:"Total Students", value: students.length, color:"blue"   },
+    { label:"Below 75%",      value: below75.length,  color:"red"    },
+    { label:"Subjects",       value: SUBJECTS.length,  color:"yellow" },
+  ];
+  document.getElementById("summary-cards").innerHTML = cards.map(c =>
+    `<div class="stat-card ${c.color}" style="flex:1;min-width:120px;padding:14px;">
+       <div class="stat-label">${c.label}</div>
+       <div class="stat-value" style="font-size:26px;">${c.value}</div>
+     </div>`
+  ).join("");
+}
+
+function renderTable() {
+  const query  = document.getElementById("search").value.toLowerCase();
+  const dept   = document.getElementById("filter-dept").value;
+  const year   = document.getElementById("filter-year").value;
+  let students = getStudents();
+
+  if (query) students = students.filter(s =>
+    s.name.toLowerCase().includes(query) || s.reg.includes(query));
+  if (dept) students = students.filter(s => s.dept === dept);
+  if (year) students = students.filter(s => String(s.year) === year);
+
+  const tbody = document.getElementById("main-tbody");
+  tbody.innerHTML = "";
+
+  if (!students.length) {
+    document.getElementById("no-results").style.display = "block";
+    return;
+  }
+  document.getElementById("no-results").style.display = "none";
+
+  const todayIds = [...new Set(getTodayAttendance().filter(a=>a.status==="Present").map(a=>a.studentId))];
+
+  students.forEach((s, i) => {
+    const { percent } = getStudentAttendance(s.id);
+    const cls  = percent >= 75 ? "green" : percent >= 60 ? "yellow" : "red";
+    const bar  = `<div class="progress-bar" style="width:80px;display:inline-block;vertical-align:middle;margin-left:6px;"><div class="progress-fill fill-${cls}" style="width:${percent}%"></div></div>`;
+    const today = todayIds.includes(s.id)
+      ? `<span class="badge badge-green">Present</span>`
+      : `<span class="badge badge-red">Absent</span>`;
+    tbody.innerHTML +=
+      `<tr>
+        <td>${i+1}</td>
+        <td><strong>${s.name}</strong></td>
+        <td><span class="date-chip">${s.reg}</span></td>
+        <td>${s.dept}</td>
+        <td>Year ${s.year} · Sem ${s.sem ?? 6}</td>
+        <td style="color:var(--muted);font-size:12px;">${s.email || '—'}</td>
+        <td><span class="badge badge-${cls}">${percent}%</span>${bar}</td>
+        <td>${today}</td>
+        <td>
+          <button onclick="deleteStudent(${s.id})" class="btn btn-danger btn-sm">🗑</button>
+        </td>
+      </tr>`;
+  });
+}
+
+function deleteStudent(id) {
+  if (!confirm("Delete this student?")) return;
+  saveStudents(getStudents().filter(s => s.id !== id));
+  saveAttendance(getAttendance().filter(a => a.studentId !== id));
+  showToast("Student removed.", "error");
+  renderSummary();
+  renderTable();
+}
+
+renderSummary();
+renderTable();
+</script>
+</body>
+</html>

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mark Attendance – SAMS</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar-mount"></div>
+  <main class="main">
+    <div class="page-header">
+      <h1>Mark Attendance ✅</h1>
+      <p>Mark attendance for today's session. Select subject and toggle each student.</p>
+    </div>
+
+    <!-- Session Setup -->
+    <div class="card" style="margin-bottom:20px;">
+      <div class="section-title">Session Configuration</div>
+      <div class="grid-2">
+        <div class="form-group" style="margin:0">
+          <label>Subject</label>
+          <select class="form-control" id="sel-subject">
+            <option value="">— Select Subject —</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label>Date</label>
+          <input class="form-control" type="date" id="sel-date"/>
+        </div>
+      </div>
+      <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="loadSession()">📋 Load / Start Session</button>
+        <button class="btn btn-outline btn-sm" onclick="markAll('Present')">✅ Mark All Present</button>
+        <button class="btn btn-outline btn-sm" onclick="markAll('Absent')">❌ Mark All Absent</button>
+      </div>
+    </div>
+
+    <!-- Attendance Sheet -->
+    <div class="card" id="att-card" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+        <div>
+          <div class="section-title" style="margin:0;" id="sheet-title">Attendance Sheet</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;" id="sheet-info"></div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <span class="badge badge-green" id="count-present">Present: 0</span>
+          <span class="badge badge-red"   id="count-absent">Absent: 0</span>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Student Name</th>
+              <th>Reg. No.</th>
+              <th>Department</th>
+              <th>Overall Attendance</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="att-tbody"></tbody>
+        </table>
+      </div>
+
+      <div style="margin-top:20px;display:flex;gap:10px;">
+        <button class="btn btn-success" onclick="saveAttendanceData()">💾 Save Attendance</button>
+        <button class="btn btn-outline"  onclick="resetSheet()">🔄 Reset</button>
+      </div>
+    </div>
+
+    <!-- Today's Already Marked -->
+    <div class="card" style="margin-top:20px;">
+      <div class="section-title">Sessions Marked Today (<span id="today-count">0</span>)</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Subject</th><th>Total Records</th><th>Present</th><th>Absent</th><th>%</th></tr>
+          </thead>
+          <tbody id="today-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="js/app.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+renderSidebar("attendance");
+
+const students = getStudents();
+const selSub   = document.getElementById("sel-subject");
+const selDate  = document.getElementById("sel-date");
+
+// Populate subjects
+SUBJECTS.forEach(s => { const o = document.createElement("option"); o.value = o.textContent = s; selSub.appendChild(o); });
+selDate.value = getTodayStr();
+
+let currentSession = {};  // { subject, date, records: [{studentId, status}] }
+
+function loadSession() {
+  const subject = selSub.value;
+  const date    = selDate.value;
+  if (!subject || !date) return showToast("Select subject and date!", "error");
+
+  // Check existing records
+  const existing = getAttendance().filter(a => a.subject === subject && a.date === date);
+  const statusMap = {};
+  existing.forEach(a => statusMap[a.studentId] = a.status);
+
+  currentSession = { subject, date, records: {} };
+  students.forEach(s => {
+    currentSession.records[s.id] = statusMap[s.id] || "Present";
+  });
+
+  renderSheet();
+  document.getElementById("att-card").style.display = "block";
+  document.getElementById("sheet-title").textContent = `${subject} — ${date}`;
+  document.getElementById("sheet-info").textContent =
+    existing.length > 0 ? `Loaded existing records (${existing.length} entries)` : "New session – all defaulted to Present";
+
+  loadTodayTable();
+}
+
+function renderSheet() {
+  const tbody = document.getElementById("att-tbody");
+  tbody.innerHTML = "";
+  let pCount = 0, aCount = 0;
+
+  students.forEach((s, i) => {
+    const status  = currentSession.records[s.id] || "Present";
+    const overall = getStudentAttendance(s.id).percent;
+    const ocls    = overall >= 75 ? "green" : overall >= 60 ? "yellow" : "red";
+    if (status === "Present") pCount++; else aCount++;
+
+    tbody.innerHTML +=
+      `<tr id="row-${s.id}">
+        <td>${i + 1}</td>
+        <td><strong>${s.name}</strong></td>
+        <td><span class="date-chip">${s.reg}</span></td>
+        <td>${s.dept} – Year ${s.year} · Sem ${s.sem ?? 6}</td>
+        <td><span class="badge badge-${ocls}">${overall}%</span></td>
+        <td>
+          <div class="att-toggle">
+            <button class="toggle-btn present ${status==='Present'?'active':''}" onclick="toggleStatus(${s.id},'Present')">✅ Present</button>
+            <button class="toggle-btn absent  ${status==='Absent' ?'active':''}" onclick="toggleStatus(${s.id},'Absent')">❌ Absent</button>
+          </div>
+        </td>
+      </tr>`;
+  });
+
+  document.getElementById("count-present").textContent = `Present: ${pCount}`;
+  document.getElementById("count-absent").textContent  = `Absent: ${aCount}`;
+}
+
+function toggleStatus(studentId, status) {
+  currentSession.records[studentId] = status;
+  renderSheet();
+}
+
+function markAll(status) {
+  if (!currentSession.subject) return showToast("Load a session first!", "error");
+  students.forEach(s => currentSession.records[s.id] = status);
+  renderSheet();
+  showToast(`All marked as ${status}!`, status === "Present" ? "success" : "error");
+}
+
+function saveAttendanceData() {
+  if (!currentSession.subject) return showToast("No session loaded!", "error");
+  const all = getAttendance();
+  // Remove existing records for this subject+date
+  const filtered = all.filter(a => !(a.subject === currentSession.subject && a.date === currentSession.date));
+  // Add new records
+  students.forEach(s => {
+    filtered.push({ id: nextAttId(), studentId: s.id, subject: currentSession.subject, date: currentSession.date, status: currentSession.records[s.id] });
+  });
+  saveAttendance(filtered);
+  showToast("Attendance saved successfully! ✅", "success");
+  loadTodayTable();
+}
+
+function resetSheet() {
+  students.forEach(s => currentSession.records[s.id] = "Present");
+  renderSheet();
+}
+
+function loadTodayTable() {
+  const today   = getTodayStr();
+  const todayR  = getAttendance().filter(a => a.date === today);
+  const bySubject = {};
+  SUBJECTS.forEach(s => bySubject[s] = { present: 0, absent: 0 });
+  todayR.forEach(a => {
+    if (bySubject[a.subject]) {
+      if (a.status === "Present") bySubject[a.subject].present++;
+      else                         bySubject[a.subject].absent++;
+    }
+  });
+  const tbody = document.getElementById("today-tbody");
+  tbody.innerHTML = "";
+  let totalSessions = 0;
+  SUBJECTS.forEach(sub => {
+    const { present, absent } = bySubject[sub];
+    const total = present + absent;
+    if (total === 0) return;
+    totalSessions++;
+    const pct = Math.round((present / total) * 100);
+    const cls = pct >= 75 ? "green" : pct >= 60 ? "yellow" : "red";
+    tbody.innerHTML +=
+      `<tr>
+        <td>${sub}</td>
+        <td>${total}</td>
+        <td><span class="badge badge-green">${present}</span></td>
+        <td><span class="badge badge-red">${absent}</span></td>
+        <td><span class="badge badge-${cls}">${pct}%</span></td>
+      </tr>`;
+  });
+  document.getElementById("today-count").textContent = totalSessions;
+  if (totalSessions === 0) tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px;">No sessions marked today yet.</td></tr>`;
+}
+
+loadTodayTable();
+</script>
+</body>
+</html>

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Reports – SAMS</title>
+  <link rel="stylesheet" href="css/style.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar-mount"></div>
+  <main class="main">
+    <div class="page-header">
+      <h1>Attendance Reports 📋</h1>
+      <p>Filter, view, and export attendance records.</p>
+    </div>
+
+    <!-- Filters -->
+    <div class="card" style="margin-bottom:20px;">
+      <div class="section-title">Filter Records</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+        <div class="form-group" style="margin:0;flex:1;min-width:140px;">
+          <label>Student</label>
+          <select class="form-control" id="fil-student">
+            <option value="">All Students</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0;flex:1;min-width:140px;">
+          <label>Subject</label>
+          <select class="form-control" id="fil-subject">
+            <option value="">All Subjects</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0;flex:1;min-width:120px;">
+          <label>From Date</label>
+          <input class="form-control" type="date" id="fil-from"/>
+        </div>
+        <div class="form-group" style="margin:0;flex:1;min-width:120px;">
+          <label>To Date</label>
+          <input class="form-control" type="date" id="fil-to"/>
+        </div>
+        <div class="form-group" style="margin:0;flex:1;min-width:120px;">
+          <label>Status</label>
+          <select class="form-control" id="fil-status">
+            <option value="">All</option>
+            <option value="Present">Present</option>
+            <option value="Absent">Absent</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="applyFilters()">🔍 Apply</button>
+        <button class="btn btn-outline" onclick="clearFilters()">✕ Clear</button>
+      </div>
+    </div>
+
+    <!-- Summary Stat Row -->
+    <div id="summary-row" style="display:flex;gap:14px;margin-bottom:20px;flex-wrap:wrap;"></div>
+
+    <!-- Chart + Table Side-by-Side -->
+    <div class="grid-2" style="margin-bottom:20px;">
+      <div class="card">
+        <div class="section-title">Attendance % by Student</div>
+        <div class="chart-wrapper"><canvas id="chart-bar"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="section-title">Attendance % by Subject</div>
+        <div class="chart-wrapper"><canvas id="chart-sub"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Records Table -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+        <div class="section-title" style="margin:0;">Records (<span id="rec-count">0</span>)</div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-outline btn-sm" onclick="exportReport()">📥 Export CSV</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Student</th><th>Reg. No.</th><th>Subject</th><th>Date</th><th>Status</th></tr>
+          </thead>
+          <tbody id="report-tbody"></tbody>
+        </table>
+      </div>
+      <div id="no-rec" style="display:none;text-align:center;padding:30px;color:var(--muted);">No records found for the selected filters.</div>
+    </div>
+
+    <!-- Student-wise Summary Table -->
+    <div class="card" style="margin-top:20px;">
+      <div class="section-title">Student-wise Attendance Summary</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Reg. No.</th>
+              <th>Web Tech</th>
+              <th>Data Struct.</th>
+              <th>Python</th>
+              <th>Maths III</th>
+              <th>Comp. Networks</th>
+              <th>Overall</th>
+              <th>Eligibility</th>
+            </tr>
+          </thead>
+          <tbody id="summary-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="js/app.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+renderSidebar("report");
+
+const students = getStudents();
+let filteredRecs = [];
+let barChart, subChart;
+
+// Populate selects
+const selStu = document.getElementById("fil-student");
+const selSub = document.getElementById("fil-subject");
+students.forEach(s => { const o=document.createElement("option"); o.value=s.id; o.textContent=`${s.name} (${s.reg})`; selStu.appendChild(o); });
+SUBJECTS.forEach(s  => { const o=document.createElement("option"); o.value=o.textContent=s; selSub.appendChild(o); });
+
+// Default date range: last 30 days
+const toDate   = new Date(); const fromDate = new Date(); fromDate.setDate(toDate.getDate()-29);
+document.getElementById("fil-from").value = fromDate.toISOString().split("T")[0];
+document.getElementById("fil-to").value   = toDate.toISOString().split("T")[0];
+
+function applyFilters() {
+  let recs = getAttendance();
+  const stuId   = document.getElementById("fil-student").value;
+  const subject = document.getElementById("fil-subject").value;
+  const from    = document.getElementById("fil-from").value;
+  const to      = document.getElementById("fil-to").value;
+  const status  = document.getElementById("fil-status").value;
+  if (stuId)   recs = recs.filter(r => String(r.studentId) === stuId);
+  if (subject) recs = recs.filter(r => r.subject === subject);
+  if (from)    recs = recs.filter(r => r.date >= from);
+  if (to)      recs = recs.filter(r => r.date <= to);
+  if (status)  recs = recs.filter(r => r.status === status);
+  filteredRecs = recs.sort((a,b) => b.date.localeCompare(a.date));
+  renderAll();
+}
+
+function clearFilters() {
+  document.getElementById("fil-student").value = "";
+  document.getElementById("fil-subject").value = "";
+  document.getElementById("fil-status").value  = "";
+  document.getElementById("fil-from").value = fromDate.toISOString().split("T")[0];
+  document.getElementById("fil-to").value   = toDate.toISOString().split("T")[0];
+  applyFilters();
+}
+
+function renderAll() {
+  const recs = filteredRecs;
+  document.getElementById("rec-count").textContent = recs.length;
+
+  // Summary stats
+  const present = recs.filter(r=>r.status==="Present").length;
+  const absent  = recs.length - present;
+  const pct     = recs.length ? Math.round((present/recs.length)*100) : 0;
+  document.getElementById("summary-row").innerHTML = `
+    <div class="stat-card blue"   style="flex:1;min-width:110px;padding:14px;"><div class="stat-label">Total</div><div class="stat-value" style="font-size:24px;">${recs.length}</div></div>
+    <div class="stat-card green"  style="flex:1;min-width:110px;padding:14px;"><div class="stat-label">Present</div><div class="stat-value" style="font-size:24px;">${present}</div></div>
+    <div class="stat-card red"    style="flex:1;min-width:110px;padding:14px;"><div class="stat-label">Absent</div><div class="stat-value" style="font-size:24px;">${absent}</div></div>
+    <div class="stat-card yellow" style="flex:1;min-width:110px;padding:14px;"><div class="stat-label">Percentage</div><div class="stat-value" style="font-size:24px;">${pct}%</div></div>`;
+
+  // Records table
+  const tbody = document.getElementById("report-tbody");
+  tbody.innerHTML = "";
+  if (!recs.length) { document.getElementById("no-rec").style.display="block"; return; }
+  document.getElementById("no-rec").style.display="none";
+  recs.slice(0, 200).forEach((r, i) => {
+    const stu = students.find(s=>s.id===r.studentId);
+    const cls = r.status === "Present" ? "green" : "red";
+    tbody.innerHTML +=
+      `<tr>
+        <td>${i+1}</td>
+        <td>${stu ? stu.name : "—"}</td>
+        <td><span class="date-chip">${stu ? stu.reg : "—"}</span></td>
+        <td>${r.subject}</td>
+        <td><span class="date-chip">${r.date}</span></td>
+        <td><span class="badge badge-${cls}">${r.status}</span></td>
+      </tr>`;
+  });
+
+  // Charts
+  const stuPercs = students.map(s => {
+    const sRecs = recs.filter(r=>r.studentId===s.id);
+    return sRecs.length ? Math.round(sRecs.filter(r=>r.status==="Present").length/sRecs.length*100) : 0;
+  });
+  const subPercs = SUBJECTS.map(sub => {
+    const sRecs = recs.filter(r=>r.subject===sub);
+    return sRecs.length ? Math.round(sRecs.filter(r=>r.status==="Present").length/sRecs.length*100) : 0;
+  });
+
+  if (barChart) barChart.destroy();
+  if (subChart) subChart.destroy();
+  const chartOpts = (labels, data, colors) => ({
+    type:"bar", data:{ labels, datasets:[{ data, backgroundColor:colors, borderRadius:6 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false} },
+      scales:{ x:{ticks:{color:"#64748b",font:{family:"Outfit",size:11}},grid:{color:"rgba(37,48,69,0.5)"}},
+               y:{ticks:{color:"#64748b",font:{family:"Outfit"}},grid:{color:"rgba(37,48,69,0.5)"},min:0,max:100,
+                  callback: v => v+"%"} } }
+  });
+  barChart = new Chart(document.getElementById("chart-bar"), chartOpts(
+    students.map(s=>s.name), stuPercs,
+    stuPercs.map(p => p>=75?"rgba(16,185,129,0.7)":p>=60?"rgba(245,158,11,0.7)":"rgba(239,68,68,0.7)")
+  ));
+  subChart = new Chart(document.getElementById("chart-sub"), chartOpts(
+    SUBJECTS.map(s=>s.length>14?s.slice(0,14)+"…":s), subPercs,
+    subPercs.map(p => p>=75?"rgba(14,165,233,0.7)":p>=60?"rgba(245,158,11,0.7)":"rgba(239,68,68,0.7)")
+  ));
+
+  // Summary table
+  const stbody = document.getElementById("summary-tbody");
+  stbody.innerHTML = "";
+  students.forEach(s => {
+    const cols = SUBJECTS.map(sub => {
+      const sRecs = getAttendance().filter(r=>r.studentId===s.id&&r.subject===sub);
+      const pct = sRecs.length ? Math.round(sRecs.filter(r=>r.status==="Present").length/sRecs.length*100) : 0;
+      const cls = pct>=75?"green":pct>=60?"yellow":"red";
+      return `<td><span class="badge badge-${cls}">${pct}%</span></td>`;
+    }).join("");
+    const ov = getStudentAttendance(s.id).percent;
+    const ocls = ov>=75?"green":ov>=60?"yellow":"red";
+    const elig = ov>=75
+      ? `<span class="badge badge-green">✅ Eligible</span>`
+      : `<span class="badge badge-red">❌ Detained Risk</span>`;
+    stbody.innerHTML +=
+      `<tr>
+        <td><strong>${s.name}</strong></td>
+        <td><span class="date-chip">${s.reg}</span></td>
+        ${cols}
+        <td><span class="badge badge-${ocls}">${ov}%</span></td>
+        <td>${elig}</td>
+      </tr>`;
+  });
+}
+
+function exportReport() {
+  if (!filteredRecs.length) return showToast("No records to export!", "error");
+  const data = filteredRecs.map(r => {
+    const stu = students.find(s=>s.id===r.studentId);
+    return { Name: stu?.name||"—", RegNo: stu?.reg||"—", Subject: r.subject, Date: r.date, Status: r.status };
+  });
+  exportCSV(data, `attendance_report_${getTodayStr()}.csv`);
+  showToast("CSV exported! ✅", "success");
+}
+
+applyFilters();
+</script>
+</body>
+</html>

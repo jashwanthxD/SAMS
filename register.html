@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Add Student – SAMS</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+<div class="layout">
+  <div id="sidebar-mount"></div>
+  <main class="main">
+    <div class="page-header">
+      <h1>Add New Student ➕</h1>
+      <p>Register a new student into the attendance management system.</p>
+    </div>
+
+    <div class="grid-2">
+      <!-- FORM -->
+      <div class="card">
+        <div class="section-title">Student Details</div>
+        <div class="form-group">
+          <label>Full Name *</label>
+          <input class="form-control" id="inp-name" placeholder="e.g. Ravi Kumar" type="text"/>
+        </div>
+        <div class="form-group">
+          <label>Registration Number *</label>
+          <input class="form-control" id="inp-reg" placeholder="e.g. 2023004999" type="text"/>
+        </div>
+        <div class="form-group">
+          <label>Department *</label>
+          <select class="form-control" id="inp-dept">
+            <option value="CSE">CSE – Computer Science &amp; Engineering</option>
+            <option value="AI&DS">AI&DS – Artificial Intelligence &amp; Data Science</option>
+            <option value="ECE">ECE – Electronics &amp; Communication</option>
+            <option value="MECH">MECH – Mechanical Engineering</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Year of Study *</label>
+          <select class="form-control" id="inp-year">
+            <option value="1">1st Year</option>
+            <option value="2">2nd Year</option>
+            <option value="3" selected>3rd Year</option>
+            <option value="4">4th Year</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Semester *</label>
+          <select class="form-control" id="inp-sem">
+            <option value="1">Semester 1</option>
+            <option value="2">Semester 2</option>
+            <option value="3">Semester 3</option>
+            <option value="4">Semester 4</option>
+            <option value="5">Semester 5</option>
+            <option value="6" selected>Semester 6</option>
+            <option value="7">Semester 7</option>
+            <option value="8">Semester 8</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Email Address</label>
+          <input class="form-control" id="inp-email" placeholder="student@gitam.edu" type="email"/>
+        </div>
+        <div class="form-group">
+          <label>Phone Number</label>
+          <input class="form-control" id="inp-phone" placeholder="10-digit mobile number" type="tel" maxlength="10"/>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:8px;">
+          <button class="btn btn-primary" onclick="registerStudent()">💾 Register Student</button>
+          <button class="btn btn-outline" onclick="clearForm()">🔄 Clear</button>
+        </div>
+      </div>
+
+      <!-- EXISTING STUDENTS QUICK VIEW -->
+      <div>
+        <div class="card" style="margin-bottom:16px;">
+          <div class="section-title">Enrolled Students (<span id="stu-count">0</span>)</div>
+          <div id="student-cards" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="js/app.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+renderSidebar("register");
+
+const avatarColors = ["#0ea5e9","#10b981","#f59e0b","#a78bfa","#f472b6","#fb923c","#34d399"];
+
+function loadStudents() {
+  const students = getStudents();
+  document.getElementById("stu-count").textContent = students.length;
+  const container = document.getElementById("student-cards");
+  container.innerHTML = "";
+  students.forEach((s, i) => {
+    const initial = s.name.charAt(0).toUpperCase();
+    const color   = avatarColors[i % avatarColors.length];
+    container.innerHTML +=
+      `<div style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--bg);border-radius:8px;border:1px solid var(--border);">
+        <div style="width:40px;height:40px;border-radius:50%;background:${color};display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:15px;flex-shrink:0;">${initial}</div>
+        <div style="flex:1;">
+          <div style="font-weight:600;font-size:14px;">${s.name}</div>
+          <div style="font-size:11px;color:var(--muted);font-family:var(--mono);">${s.reg} &nbsp;·&nbsp; ${s.dept} Y${s.year} Sem ${s.sem ?? 6}</div>
+        </div>
+        <button onclick="deleteStudent(${s.id})" style="background:rgba(239,68,68,0.1);border:none;color:var(--red);cursor:pointer;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:600;font-family:var(--font);">🗑</button>
+      </div>`;
+  });
+}
+
+function registerStudent() {
+  const name  = document.getElementById("inp-name").value.trim();
+  const reg   = document.getElementById("inp-reg").value.trim();
+  const dept  = document.getElementById("inp-dept").value;
+  const year  = parseInt(document.getElementById("inp-year").value);
+  const sem   = parseInt(document.getElementById("inp-sem").value);
+  const email = document.getElementById("inp-email").value.trim();
+  const phone = document.getElementById("inp-phone").value.trim();
+
+  if (!name || !reg) return showToast("Name and Registration No. are required!", "error");
+
+  const students = getStudents();
+  if (students.find(s => s.reg === reg)) return showToast("Registration number already exists!", "error");
+
+  const newStudent = { id: nextStudentId(), name, reg, dept, year, sem, email, phone, password: reg };
+  students.push(newStudent);
+  saveStudents(students);
+  showToast(`${name} registered successfully! ✅`, "success");
+  clearForm();
+  loadStudents();
+}
+
+function deleteStudent(id) {
+  if (!confirm("Delete this student? All their attendance records will also be removed.")) return;
+  const students = getStudents().filter(s => s.id !== id);
+  const att      = getAttendance().filter(a => a.studentId !== id);
+  saveStudents(students);
+  saveAttendance(att);
+  showToast("Student deleted.", "error");
+  loadStudents();
+}
+
+function clearForm() {
+  ["inp-name","inp-reg","inp-email","inp-phone"].forEach(id => document.getElementById(id).value = "");
+}
+
+loadStudents();
+</script>
+</body>
+</html>
