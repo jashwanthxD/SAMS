@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -16,46 +17,36 @@
     </div>
 
     <div class="tab-switcher">
-      <button class="tab-btn active" id="tab-admin"   onclick="switchTab('admin')">👤 Admin</button>
-      <button class="tab-btn"        id="tab-student" onclick="switchTab('student')">🎓 Student</button>
+      <button class="tab-btn active" id="tab-admin" onclick="switchTab('admin')">👤 Admin</button>
+      <button class="tab-btn" id="tab-student" onclick="switchTab('student')">🎓 Student</button>
     </div>
 
-    <!-- Admin Login -->
     <div id="form-admin">
       <div class="form-group">
         <label>Username</label>
-        <input class="form-control" id="admin-user" type="text" placeholder="admin" value="admin"/>
+        <input class="form-control" id="admin-user" type="text" placeholder="Enter username"/>
       </div>
       <div class="form-group">
         <label>Password</label>
-        <input class="form-control" id="admin-pass" type="password" placeholder="••••••••" value="admin123"/>
+        <input class="form-control" id="admin-pass" type="password" placeholder="Enter password"/>
       </div>
       <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="doAdminLogin()">
         Login as Admin →
       </button>
-      <p style="font-size:12px;color:var(--muted);margin-top:10px;text-align:center;">
-        Default: admin / admin123
-      </p>
     </div>
 
-    <!-- Student Login -->
     <div id="form-student" style="display:none;">
       <div class="form-group">
         <label>Registration Number</label>
-        <input class="form-control" id="stu-reg" type="text" placeholder="e.g. 2023004260"/>
+        <input class="form-control" id="stu-reg" type="text" placeholder="Enter registration number"/>
       </div>
       <div class="form-group">
         <label>Password (same as Reg. No.)</label>
-        <input class="form-control" id="stu-pass" type="password" placeholder="••••••••"/>
+        <input class="form-control" id="stu-pass" type="password" placeholder="Enter password"/>
       </div>
       <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="doStudentLogin()">
         Login as Student →
       </button>
-      <div style="margin-top:14px;background:rgba(14,165,233,0.08);border:1px solid rgba(14,165,233,0.15);border-radius:8px;padding:12px;font-size:12px;color:var(--muted);">
-        <strong style="color:var(--accent);">Student Credentials:</strong><br/>
-        Jashwanth: 2023004260 &nbsp;|&nbsp; Lateesh: 2023004144<br/>
-        Partha: 2023004267 &nbsp;|&nbsp; Arun: 2023004836 &nbsp;|&nbsp; Manoj: 2023002323
-      </div>
     </div>
 
     <div class="gitam-tag">
@@ -67,9 +58,9 @@
 <script src="js/app.js"></script>
 <script>
 function switchTab(tab) {
-  document.getElementById("form-admin").style.display   = tab === "admin"   ? "block" : "none";
+  document.getElementById("form-admin").style.display = tab === "admin" ? "block" : "none";
   document.getElementById("form-student").style.display = tab === "student" ? "block" : "none";
-  document.getElementById("tab-admin").classList.toggle("active",   tab === "admin");
+  document.getElementById("tab-admin").classList.toggle("active", tab === "admin");
   document.getElementById("tab-student").classList.toggle("active", tab === "student");
 }
 
@@ -96,9 +87,8 @@ function doStudentLogin() {
   }
 }
 
-// Check already logged in
 const { role } = getSession();
-if (role === "admin")   window.location.href = "dashboard.html";
+if (role === "admin") window.location.href = "dashboard.html";
 if (role === "student") window.location.href = "student.html";
 </script>
 </body>
